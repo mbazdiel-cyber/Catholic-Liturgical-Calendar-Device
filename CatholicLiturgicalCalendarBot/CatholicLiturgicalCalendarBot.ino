@@ -1,4 +1,5 @@
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <Wire.h>
 #include <Adafruit_GFX.h>
@@ -9,11 +10,25 @@
 #define SCREEN_HEIGHT 64
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
-const char* ssid = "CatholicTech";
-const char* password = "techcatholic";
+const char* setupAPName = "LitCalDevice-setup";
 
 const char* apiURL =
   "https://litcal.johnromanodorazio.com/api/v5/calendar?locale=it&year_type=CIVIL";
+
+
+// Fires when WiFiManager opens its config portal; tell the user on the OLED
+// how to join the setup AP so they can enter their WiFi credentials.
+void onConfigPortalStart(WiFiManager *wm) {
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  display.println("WiFi setup needed");
+  display.println("");
+  display.println("Join AP:");
+  display.println(setupAPName);
+  display.println("");
+  display.println("then open browser");
+  display.display();
+}
 
 
 // Decode \uXXXX → UTF‑8 (Italian accents) (still figuring this out)
@@ -75,10 +90,17 @@ void setup() {
   display.println("Connecting WiFi...");
   display.display();
 
-  WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(200);
-    Serial.print(".");
+  WiFiManager wm;
+  wm.setAPCallback(onConfigPortalStart);
+  wm.setConfigPortalTimeout(180);
+
+  if (!wm.autoConnect(setupAPName)) {
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("WiFi setup failed");
+    display.println("Power-cycle to retry");
+    display.display();
+    return;
   }
 
   display.clearDisplay();
